@@ -1,6 +1,6 @@
 # Fiszki
 
-Flashcards and short exercises for Polish speakers, from first words to C1:
+Flashcards and short exercises from first words to C1, for Polish speakers:
 
 - `english/`: English, over 10,000 exercises
 - `ukrainian/`: Ukrainian, over 10,000 exercises, with the alphabet, transliteration and an on-screen Cyrillic keyboard
@@ -10,6 +10,7 @@ Flashcards and short exercises for Polish speakers, from first words to C1:
 For Ukrainian speakers:
 
 - `uk/english/`: English with a Ukrainian interface, translations and lessons (see "Other interface languages" below)
+- `uk/polish/`: Polish, over 10,000 exercises and 55 lessons in Ukrainian, every word and sentence recorded, with pronunciation in Cyrillic, an ą ć ę ł ń ó ś ź ż key row, and a missing Polish diacritic counted as a typo (see "Polish for Ukrainian speakers" below)
 
 A static site with no build step. `shared/` holds the app and styles used by every language. Each language folder has `data.js`, content files in `data/`, and generators (`gen-*.js`) that load last. Progress is saved in the browser's localStorage.
 
@@ -27,17 +28,23 @@ Run locally: `python -m http.server` in this folder, then open http://localhost:
 
 When adding a course, give its page the same `<head>` lines (manifest, apple-touch-icon, `prefs.js`) and add a card with its `data-key` to the picker.
 
-## Ukrainian audio
+## Recorded audio
 
-Most browsers have no Ukrainian voice, so every Ukrainian word and sentence the app reads aloud is pre-recorded in `ukrainian/audio/` (MP3, file name = hash of the text). The voice is "tetiana" from [Piper](https://github.com/OHF-Voice/piper1-gpl) (model licence Apache 2.0). English uses the browser's own voices.
+Most browsers have no Ukrainian voice, and Polish voices differ a lot between devices, so every Ukrainian and Polish word and sentence the app reads aloud is pre-recorded (MP3, file name = hash of the text) with [Piper](https://github.com/OHF-Voice/piper1-gpl) voices:
 
-After adding or changing Ukrainian content, record the new texts (only missing files are recorded):
+- `ukrainian/audio/`: "tetiana" (model licence Apache 2.0)
+- `uk/polish/audio/`: "gosia" (pl_PL-gosia-medium, trained on a CC0 dataset)
+
+English, Spanish and Italian use the browser's own voices.
+
+After adding or changing Ukrainian or Polish content, record the new texts (only missing files are recorded):
 
 ```
 .tts/venv/Scripts/python tools/make_audio.py ukrainian --prune
+.tts/venv/Scripts/python tools/make_audio.py uk/polish --prune
 ```
 
-Setup instructions for `.tts/` (git-ignored) are at the top of `tools/make_audio.py`. A text without a recording falls back to the device's Ukrainian voice, if it has one.
+Setup instructions for `.tts/` (git-ignored) are at the top of `tools/make_audio.py`; the voice for each course folder is set in `VOICES` there. A text without a recording falls back to the device's voice for that language, if it has one.
 
 ## Lessons
 
@@ -62,3 +69,16 @@ The interface strings live in a dictionary in `shared/app.js` (Polish by default
 - `tr/zz-apply.js` runs `APPLY_TR()` last.
 
 Check it with `node tools/check_overlay.js uk/english` (untranslated levels, line counts, Polish left over) and `node tools/check_lessons.js uk/english`. When you add or change a level in `english/`, update its line in `uk/english/tr/` too.
+
+## Polish for Ukrainian speakers
+
+`uk/polish/` is a full course with its own data (Polish|Ukrainian), not a translation overlay:
+
+- `data.js`: stages, and the alphabet and reading levels for Cyrillic readers (abc1–abc8).
+- `data/a1-1.js` … `data/c1-4.js`: vocabulary and sentence levels, made from the hand-written levels of `ukrainian/` turned round (Polish word first). Polish glosses became accepted alternatives (`patrzeć/oglądać`) or were dropped, and Poland ↔ Ukraine details were swapped for Ukrainians living in Poland. These are now independent copies: a change in `ukrainian/` does not reach them.
+- `data/gr-s2.js` … `data/gr-s8.js`: grammar written for Ukrainian speakers (być, pan/pani, cases, past tense with -łem/-łam, oni/one, aspect, conditional, numerals, typical mistakes) plus false friends, synonyms and antonyms. They are placed with `ADD(stage, levels, afterId)` (`'^'` = start of the stage).
+- `data/gen-verbs.js`: 200 verbs written as a few key forms; present, past by gender, conditional, aspect pairs and the perfective future are derived from them. `data/gen-more.js`: numbers, dates, the clock, prices and ages in złoty, counting, noun gender and plural, adjective forms and comparatives.
+- `lessons/p1.js` … `lessons/p6.js`: 55 lessons in Ukrainian.
+- `lang.js`: Ukrainian interface settings, the Polish → Cyrillic pronunciation guide (`translit`), the diacritic key row and `foldAccents`.
+
+Check it with `node tools/check_lessons.js uk/polish`, and record new texts with `tools/make_audio.py uk/polish`.
