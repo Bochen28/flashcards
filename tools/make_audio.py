@@ -1,13 +1,15 @@
-"""Records the Ukrainian course audio with the open Piper voice "tetiana" (Apache 2.0).
+"""Records course audio with open Piper voices: Ukrainian "tetiana" (Apache 2.0), Polish "gosia" (dataset CC0).
 
 Setup once (from the Flashcards folder; .tts/ is git-ignored):
     python -m venv .tts/venv
     .tts/venv/Scripts/python -m pip install piper-tts lameenc
-    download uk_UA-tetiana-high.onnx and .onnx.json from
-    https://huggingface.co/rhasspy/piper-voices/tree/main/uk/uk_UA/tetiana/high into .tts/
+    download the voice files (.onnx and .onnx.json) into .tts/:
+      ukrainian:  uk_UA-tetiana-high   from https://huggingface.co/rhasspy/piper-voices/tree/main/uk/uk_UA/tetiana/high
+      uk/polish:  pl_PL-gosia-medium   from https://huggingface.co/rhasspy/piper-voices/tree/main/pl/pl_PL/gosia/medium
 
 Run (only records texts that have no file yet, so it is quick after content changes):
     .tts/venv/Scripts/python tools/make_audio.py ukrainian
+    .tts/venv/Scripts/python tools/make_audio.py uk/polish
 Options: --limit N (record only N texts), --prune (delete files no text uses any more),
          --takes N (takes per text, shortest kept; default 3), --redo list.json (record listed files again),
          --workers N (parallel processes, default half the CPU cores), --threads N (per worker, default 2)
@@ -20,14 +22,15 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODEL = os.path.join(ROOT, '.tts', 'uk_UA-tetiana-high.onnx')
+# voice for each course folder (file name in .tts/ without .onnx)
+VOICES = {'ukrainian': 'uk_UA-tetiana-high', 'uk/polish': 'pl_PL-gosia-medium'}
 LENGTH_SCALE = 1.1   # a little slower than the voice's default, easier for learners
 BITRATE = 40         # kbps, mono MP3
 
 _voice = None
 
 
-def _init(threads):
+def _init(threads, model):
     global _voice
     # each worker gets a few threads; by default every worker would use all cores and they would fight
     import onnxruntime
@@ -40,7 +43,7 @@ def _init(threads):
         return o
     onnxruntime.SessionOptions = limited
     from piper import PiperVoice
-    _voice = PiperVoice.load(MODEL)
+    _voice = PiperVoice.load(model)
 
 
 def _record(job):
@@ -83,6 +86,10 @@ def main():
     ap.add_argument('--takes', type=int, default=3, help='takes per text; the shortest is kept')
     ap.add_argument('--redo', help='JSON list of file names (without .mp3) to record again, kept only if shorter')
     a = ap.parse_args()
+    lang = a.lang.strip('/\\').replace('\\', '/')
+    if lang not in VOICES:
+        sys.exit('no voice for ' + lang + ' – add it to VOICES')
+    model = os.path.join(ROOT, '.tts', VOICES[lang] + '.onnx')
 
     lang_dir = os.path.join(ROOT, a.lang)
     out_dir = os.path.join(lang_dir, 'audio')
@@ -106,7 +113,7 @@ def main():
 
     total = changed = 0
     if jobs:
-        with ProcessPoolExecutor(max_workers=a.workers, initializer=_init, initargs=(a.threads,)) as ex:
+        with ProcessPoolExecutor(max_workers=a.workers, initializer=_init, initargs=(a.threads, model)) as ex:
             for i, size in enumerate(ex.map(_record, jobs, chunksize=4), 1):
                 total += size
                 changed += 1 if size else 0
